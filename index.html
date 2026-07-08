@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HyperWeather" />
+  <title>HyperWeather</title>
+  <meta name="description" content="Kostenlose Wetter-PWA mit Open-Meteo, Tabs, Widgets und Kleidungsberatung." />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://api.open-meteo.com" />
+  <link rel="preconnect" href="https://air-quality-api.open-meteo.com" />
+  <link rel="preconnect" href="https://geocoding-api.open-meteo.com" />
+  <link rel="preconnect" href="https://archive-api.open-meteo.com" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="motionLayer" aria-hidden="true"></div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">HyperWeather v2.2</p>
+        <h1 id="placeTitle">Wetter</h1>
+        <p id="updatedText" class="muted">Noch keine Daten geladen</p>
+      </div>
+      <button id="themeToggle" class="icon-button" aria-label="Darstellung wechseln">◐</button>
+    </header>
+
+    <section id="installHint" class="install-hint hidden" role="note">
+      <strong>Auf dem iPhone installieren</strong>
+      <span>Safari öffnen → Teilen → „Zum Home-Bildschirm“.</span>
+      <button id="dismissInstall" aria-label="Installationshinweis schließen">×</button>
+    </section>
+
+    <section class="search-card glass" aria-label="Ort suchen">
+      <div class="search-row">
+        <input id="searchInput" type="search" placeholder="Stadt suchen, z. B. Bremen" autocomplete="off" aria-label="Stadt suchen" />
+        <button id="searchBtn">Suchen</button>
+        <button id="gpsBtn" class="secondary">GPS</button>
+      </div>
+      <div id="searchResults" class="search-results"></div>
+      <div id="favorites" class="chips" aria-label="Favoriten"></div>
+    </section>
+
+    <main>
+      <section data-page="overview" class="page active">
+        <div class="hero glass">
+          <div class="hero-content">
+            <div>
+              <p id="conditionText" class="condition">Bereit</p>
+              <div class="temp-line"><span id="currentTemp">--</span><span>°</span></div>
+              <p id="feelsText" class="muted">GPS oder Stadt auswählen</p>
+            </div>
+            <div id="weatherIcon" class="weather-icon">☁️</div>
+          </div>
+          <div class="mini-grid">
+            <div><span>Regen</span><strong id="rainNow">--</strong></div>
+            <div><span>Wind</span><strong id="windNow">--</strong></div>
+            <div><span>UV</span><strong id="uvNow">--</strong></div>
+            <div><span>Luft</span><strong id="aqNow">--</strong></div>
+          </div>
+        </div>
+        <div id="alerts" class="alert-stack"></div>
+        <div id="overviewCards" class="cards-grid"></div>
+        <article id="overviewClothing" class="glass panel"></article>
+        <article id="fallbackBox" class="fallback glass hidden"></article>
+      </section>
+
+      <section data-page="temp" class="page">
+        <h2>Temperatur</h2>
+        <p class="page-subtitle">Aktuell, gefühlt, Tageswerte, Trend und Vergleiche.</p>
+        <div id="tempCards" class="cards-grid"></div>
+        <canvas id="tempChart" class="glass chart" height="190" aria-label="Temperaturdiagramm"></canvas>
+        <div id="tempForecast" class="daily-list compact"></div>
+      </section>
+
+      <section data-page="rain" class="page">
+        <h2>Regen</h2>
+        <p class="page-subtitle">Wahrscheinlichkeit, Menge, Schnee und berechneter Regenbeginn.</p>
+        <div id="rainCards" class="cards-grid"></div>
+        <div id="rainTimeline" class="horizontal-list"></div>
+        <canvas id="rainChart" class="glass chart" height="190" aria-label="Regendiagramm"></canvas>
+      </section>
+
+      <section data-page="clothes" class="page">
+        <h2>Kleidung</h2>
+        <p class="page-subtitle">Empfehlungen für männlich/weiblich nach Gefühl, Wind, Regen, UV und Glätte.</p>
+        <div class="segmented glass" role="group" aria-label="Kleidungsprofil">
+          <button data-gender="male" class="active">Männlich</button>
+          <button data-gender="female">Weiblich</button>
+        </div>
+        <article id="clothingBox" class="glass panel clothing-panel"></article>
+        <div id="activityBox" class="cards-grid"></div>
+      </section>
+
+      <section data-page="wind" class="page">
+        <h2>Wind</h2>
+        <p class="page-subtitle">Geschwindigkeit, Böen, Richtung, Beaufort und Kompass.</p>
+        <div id="windCards" class="cards-grid"></div>
+        <div class="glass compass-card"><div id="windCompass" class="wind-compass">➤</div><p id="windCompassText" class="muted"></p></div>
+        <canvas id="windChart" class="glass chart" height="190" aria-label="Winddiagramm"></canvas>
+      </section>
+
+      <section data-page="air" class="page">
+        <h2>Luft & Sonne</h2>
+        <p class="page-subtitle">AQI, Feinstaub, Ozon, Pollen, UV, Sonne und Mond.</p>
+        <div id="airCards" class="cards-grid"></div>
+        <article id="pollenBox" class="glass panel"></article>
+        <article id="astroBox" class="glass panel"></article>
+      </section>
+
+      <section data-page="days" class="page">
+        <h2>16 Tage</h2>
+        <p class="page-subtitle">Schlanke Tagesansicht mit wichtigsten Werten.</p>
+        <div id="dailyList" class="daily-list"></div>
+        <article id="historyBox" class="glass panel"></article>
+      </section>
+
+      <section data-page="map" class="page">
+        <h2>Karte</h2>
+        <div class="layer-row" role="group" aria-label="Kartenebenen">
+          <button data-layer="radar" class="active">Radar</button><button data-layer="temp">Temperatur</button><button data-layer="wind">Wind</button><button data-layer="cloud">Wolken</button><button data-layer="aq">Luft</button><button data-layer="uv">UV</button>
+        </div>
+        <div id="map" class="map glass"></div>
+        <p id="mapStatus" class="muted small">Karte lädt nach Standortauswahl.</p>
+        <article id="marineBox" class="glass panel"></article>
+      </section>
+
+      <section data-page="widgets" class="page">
+        <h2>Widgets</h2>
+        <p class="page-subtitle">Kompakte App-Kacheln für schnelle Informationen.</p>
+        <div class="widget-actions"><button id="shuffleWidgets" class="wide">Widgets neu sortieren</button><button id="resetWidgets" class="wide secondary">Standard</button></div>
+        <div id="widgetGrid" class="widget-grid"></div>
+        <p class="muted small">Hinweis: iOS-Homescreen-Widgets lassen sich mit reiner PWA-Technik nicht nativ erstellen. Diese App enthält deshalb interne, schnelle Dashboard-Widgets.</p>
+      </section>
+
+      <section data-page="more" class="page">
+        <h2>Mehr</h2>
+        <div class="settings-list glass">
+          <label><span>Sprache</span><select id="langSelect"><option value="de">Deutsch</option><option value="en">English</option><option value="tr">Türkçe</option></select></label>
+          <label><span>Einheiten</span><select id="unitSelect"><option value="metric">°C, km/h</option><option value="imperial">°F, mph</option></select></label>
+          <label><span>Automatisch GPS beim Start</span><input id="autoGps" type="checkbox" /></label>
+          <label><span>Datenschutzmodus</span><input id="privacyMode" type="checkbox" /></label>
+          <label><span>Große Schrift</span><input id="largeText" type="checkbox" /></label>
+          <label><span>Hoher Kontrast</span><input id="highContrast" type="checkbox" /></label>
+          <button id="refreshBtn" class="wide">Aktualisieren</button>
+          <button id="clearCacheBtn" class="wide secondary">Lokale Daten löschen</button>
+          <details><summary>Datenquellen</summary><p class="muted small">Open-Meteo Forecast, Geocoding, Air Quality, Historical/Archive, Elevation und Marine. Radar optional über RainViewer. Keine Tracker, Cookies oder API-Keys.</p></details>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="Navigation">
+      <button class="tab active" data-tab="overview"><span>☀️</span>Übersicht</button>
+      <button class="tab" data-tab="temp"><span>🌡️</span>Temp</button>
+      <button class="tab" data-tab="rain"><span>🌧️</span>Regen</button>
+      <button class="tab" data-tab="clothes"><span>👕</span>Kleidung</button>
+      <button class="tab" data-tab="wind"><span>💨</span>Wind</button>
+      <button class="tab" data-tab="air"><span>🌿</span>Luft</button>
+      <button class="tab" data-tab="days"><span>📅</span>Tage</button>
+      <button class="tab" data-tab="map"><span>🗺️</span>Karte</button>
+      <button class="tab" data-tab="widgets"><span>▦</span>Widgets</button>
+      <button class="tab" data-tab="more"><span>⚙️</span>Mehr</button>
+    </nav>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>
